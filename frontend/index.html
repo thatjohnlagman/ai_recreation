@@ -13,7 +13,7 @@
     onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';" />
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="/static/style.css?v=6.0">
+  <link rel="stylesheet" href="/static/style.css?v=6.1">
   <style>
     /* Direct resilient segmented control styling */
     .defense-controls-container {
@@ -600,16 +600,26 @@
 
           <!-- Card 2: Recall vs. Intensity Chart -->
           <div class="panel-card chart-card">
-            <div class="panel-header-inline">
+            <div class="panel-header-inline stock-chart-header">
               <h2 class="panel-title">Recall vs. Intensity</h2>
-              <div class="chart-legend">
-                <div class="legend-item">
-                  <span class="legend-line green"></span>
-                  <span>Recall</span>
+              <div class="stock-chart-toolbar">
+                <div class="chart-legend">
+                  <div class="legend-item">
+                    <span class="legend-line green"></span>
+                    <span>Recall</span>
+                  </div>
+                  <div class="legend-item">
+                    <span class="legend-line blue"></span>
+                    <span>Intensity</span>
+                  </div>
                 </div>
-                <div class="legend-item">
-                  <span class="legend-line blue"></span>
-                  <span>Intensity</span>
+                <div class="stock-chart-controls" role="group" aria-label="Dashboard recall vs. intensity chart controls">
+                  <button class="stock-chart-control" type="button" data-dashboard-chart-action="prev" title="Pan to earlier samples" aria-label="Pan to earlier samples">Prev</button>
+                  <button class="stock-chart-control" type="button" data-dashboard-chart-action="zoom-out" title="Zoom out" aria-label="Zoom out">-</button>
+                  <button class="stock-chart-control" type="button" data-dashboard-chart-action="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+                  <button class="stock-chart-control" type="button" data-dashboard-chart-action="next" title="Pan to later samples" aria-label="Pan to later samples">Next</button>
+                  <button class="stock-chart-control" type="button" data-dashboard-chart-action="fit" title="Show all samples" aria-label="Show all samples">Fit</button>
+                  <button class="stock-chart-control" type="button" data-dashboard-chart-action="live" title="Follow newest samples" aria-label="Follow newest samples" aria-pressed="true">Live</button>
                 </div>
               </div>
             </div>
@@ -660,7 +670,7 @@
   <script>if (typeof Chart === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\\/script>');</script>
   <!-- Export Modal and App JS -->
   <script src="/static/export-modal.js"></script>
-  <script src="/static/app.js?v=14.0"></script>
+  <script src="/static/app.js?v=14.1"></script>
 </body>
 
 </html>

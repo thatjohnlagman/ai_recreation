@@ -18,7 +18,28 @@ let currentAttacksList = [];
 let currentDefenseName = "AFP";
 let currentDefenseMode = "Recall-Aware";
 let currentDefenseIntensity = 0.0003;
+const dashboardChartHistory = {
+  afp: createDashboardChartHistory(),
+  rs: createDashboardChartHistory(),
+  fs: createDashboardChartHistory(),
+  none: createDashboardChartHistory()
+};
+const DASHBOARD_CHART_WINDOW = 60;
+const DASHBOARD_CHART_MIN_WINDOW = 5;
+const dashboardChartView = {
+  start: 0,
+  end: -1,
+  windowSize: DASHBOARD_CHART_WINDOW,
+  followLatest: true,
+  fitAll: false
+};
+let dashboardChartDefenseKey = "afp";
+let dashboardChartLabelsForTicks = [];
+let dashboardChartDrag = null;
 
+function createDashboardChartHistory() {
+  return { labels: [], recall: [], intensity: [], lastFlowCount: null, lastSampleKey: null, seeded: false };
+}
 
 // -----------------------------------------------------------------------------
 // Initialization
@@ -256,7 +277,6 @@ function initChart() {
   recallChart = new Chart(ctx, {
     type: "line",
     data: {
-      labels: [],
       datasets: [
         {
           label: "Recall",
@@ -264,11 +284,13 @@ function initChart() {
           borderColor: "#10b981",
           backgroundColor: "rgba(16, 185, 129, 0.08)",
           borderWidth: 2,
-          tension: 0.35,
-          pointRadius: 2.5,
+          tension: 0,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          hitRadius: 6,
           pointBackgroundColor: "#10b981",
           fill: false,
-          yAxisID: 'y'
+          yAxisID: "y"
         },
         {
           label: "Intensity",
@@ -276,19 +298,25 @@ function initChart() {
           borderColor: "#3b82f6",
           backgroundColor: "rgba(59, 130, 246, 0.08)",
           borderWidth: 2,
-          tension: 0.35,
-          pointRadius: 2.5,
+          tension: 0,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          hitRadius: 6,
           pointBackgroundColor: "#3b82f6",
           fill: false,
-          yAxisID: 'y1'
+          yAxisID: "y1"
         }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      animation: false,
+      normalized: true,
+      parsing: false,
       plugins: {
         legend: { display: false },
+        decimation: { enabled: true, algorithm: "lttb", samples: 1000 },
         tooltip: {
           backgroundColor: "rgba(13, 22, 41, 0.95)",
           borderColor: "#1a2a47",
@@ -297,15 +325,32 @@ function initChart() {
           bodyColor: "#94a3b8",
           padding: 8,
           boxPadding: 4,
-          usePointStyle: true
+          usePointStyle: true,
+          callbacks: {
+            title(items) {
+              const sample = Math.round(items[0]?.parsed?.x);
+              return dashboardChartLabelsForTicks[sample] || `Sample ${sample + 1}`;
+            },
+            label(context) {
+              const value = context.parsed.y;
+              return context.dataset.label === "Recall"
+                ? `Recall: ${(value * 100).toFixed(2)}%`
+                : `${context.dataset.label}: ${Number(value).toPrecision(3)}`;
+            }
+          }
         }
       },
       scales: {
         x: {
+          type: "linear",
           grid: { display: false },
           ticks: {
             color: "#64748b",
-            font: { size: 10 }
+            font: { size: 10 },
+            maxTicksLimit: 8,
+            callback(value) {
+              return dashboardChartLabelsForTicks[Math.round(Number(value))] || "";
+            }
           }
         },
         y: {
@@ -326,9 +371,9 @@ function initChart() {
           }
         },
         y1: {
-          type: 'linear',
+          type: "linear",
           display: true,
-          position: 'right',
+          position: "right",
           grid: {
             drawOnChartArea: false, // only want the grid lines for one axis to show up
           },
@@ -346,7 +391,9 @@ function initChart() {
     }
   });
 
+  initDashboardChartControls(ctx);
   updateChartTheme(currentTheme);
+  updateChart(null, currentDefenseName);
 }
 
 // Curated reference timeline curves for each defense to prevent cross-defense scaling artifacts
@@ -375,9 +422,20 @@ const REFERENCE_TIMELINES = {
 
 
 
-function updateChart(history, defenseName) {
+function updateChart(history, defenseName, payload = {}) {
   if (!recallChart) return;
   const def = (defenseName || currentDefenseName || "afp").toLowerCase();
+  const hist = dashboardChartHistory[def];
+  if (!hist) return;
+
+  if (dashboardChartDefenseKey !== def) {
+    dashboardChartDefenseKey = def;
+    dashboardChartView.start = 0;
+    dashboardChartView.end = -1;
+    dashboardChartView.windowSize = DASHBOARD_CHART_WINDOW;
+    dashboardChartView.followLatest = true;
+    dashboardChartView.fitAll = false;
+  }
 
   // Configure Y1 axis bounds and ticks strictly per defense to prevent scaling spikes
   if (recallChart.options && recallChart.options.scales && recallChart.options.scales.y1) {
@@ -405,25 +463,269 @@ function updateChart(history, defenseName) {
     }
   }
 
-  // Fallback to reference timeline if live history has fewer than 2 points
-  const ref = REFERENCE_TIMELINES[def] || REFERENCE_TIMELINES.afp;
-  let labels = (history && history.labels && history.labels.length >= 2) ? history.labels : ref.labels;
-  let recallData = (history && history.recall && history.recall.length >= 2) ? history.recall : [...ref.recall];
-  let intensityData = (history && history.afp_intensity && history.afp_intensity.length >= 2) ? history.afp_intensity : [...ref.intensity];
+  const raArm = (payload?.evaluation_results?.matrix || []).find(item =>
+    item.defense?.toLowerCase() === def && item.mode?.toLowerCase() === "recall-aware"
+  );
+  const historyLabels = Array.isArray(history?.labels) ? history.labels : [];
+  const historyRecall = Array.isArray(history?.recall) ? history.recall : [];
+  const historyIntensity = Array.isArray(history?.afp_intensity) ? history.afp_intensity : [];
 
-  // Sanitize intensities to defense bounds (prevent any cross-defense 2.0 contamination)
-  const maxBound = (def === "fs") ? 3.5 : (def === "rs" ? 0.0003 : (def === "afp" ? 0.0004 : 1.0));
-  intensityData = intensityData.map(v => (v > maxBound ? 0 : v));
+  if (!hist.seeded) {
+    const pointCount = Math.min(historyLabels.length, historyRecall.length, historyIntensity.length);
+    for (let index = 0; index < pointCount; index++) {
+      const recall = Number(historyRecall[index]);
+      const intensity = Number(historyIntensity[index]);
+      if (Number.isFinite(recall) && Number.isFinite(intensity)) {
+        hist.labels.push(String(historyLabels[index]));
+        hist.recall.push(recall);
+        hist.intensity.push(sanitizeChartIntensity(intensity, def));
+      }
+    }
 
-  if (currentDefenseIntensity != null && intensityData.length > 0) {
-    intensityData[intensityData.length - 1] = currentDefenseIntensity;
+    if (hist.labels.length > 0) {
+      hist.seeded = true;
+      const initialFlowCount = Number(raArm?.evaluated_flows);
+      hist.lastFlowCount = Number.isFinite(initialFlowCount) ? initialFlowCount : null;
+      hist.lastSampleKey = `${hist.recall[hist.recall.length - 1]}:${hist.intensity[hist.intensity.length - 1]}`;
+    }
   }
 
-  recallChart.data.labels = labels;
-  recallChart.data.datasets[0].data = recallData;
-  recallChart.data.datasets[1].data = intensityData;
+  const flowCount = raArm?.evaluated_flows != null ? Number(raArm.evaluated_flows) : null;
+  const latestHistoryRecall = historyRecall.length ? Number(historyRecall[historyRecall.length - 1]) : null;
+  const latestHistoryIntensity = historyIntensity.length ? Number(historyIntensity[historyIntensity.length - 1]) : null;
+  const sampleRecall = Number.isFinite(latestHistoryRecall)
+    ? latestHistoryRecall
+    : readDashboardNumber(payload?.afp?.rolling_recall) ??
+      readDashboardNumber(raArm?.rolling_recall) ??
+      readDashboardNumber(raArm?.recall);
+  const sampleIntensity = Number.isFinite(latestHistoryIntensity)
+    ? sanitizeChartIntensity(latestHistoryIntensity, def)
+    : sanitizeChartIntensity(
+      readDashboardNumber(payload?.afp?.intensity) ?? currentDefenseIntensity,
+      def
+    );
+  const sampleKey = `${sampleRecall}:${sampleIntensity}`;
+  const hasFlowCount = flowCount != null && Number.isFinite(flowCount);
+  const isNewSample = hasFlowCount
+    ? hist.lastFlowCount != null && flowCount > hist.lastFlowCount
+    : sampleKey !== hist.lastSampleKey;
+
+  if (hasFlowCount) hist.lastFlowCount = flowCount;
+  if (isNewSample && Number.isFinite(sampleRecall) && Number.isFinite(sampleIntensity)) {
+    hist.labels.push(
+      historyLabels.length ? String(historyLabels[historyLabels.length - 1]) : new Date().toLocaleTimeString([], { hour12: false })
+    );
+    hist.recall.push(sampleRecall);
+    hist.intensity.push(sampleIntensity);
+    hist.lastSampleKey = sampleKey;
+    hist.seeded = true;
+  }
+
+  const hasLiveSamples = hist.labels.length > 0;
+  const ref = REFERENCE_TIMELINES[def] || REFERENCE_TIMELINES.afp;
+  dashboardChartLabelsForTicks = hasLiveSamples ? hist.labels : ref.labels;
+  const recallData = hasLiveSamples ? hist.recall : ref.recall;
+  const intensityData = hasLiveSamples
+    ? hist.intensity
+    : ref.intensity.map(value => sanitizeChartIntensity(value, def));
+  if (!hasLiveSamples && currentDefenseIntensity != null && intensityData.length > 0) {
+    intensityData[intensityData.length - 1] = sanitizeChartIntensity(currentDefenseIntensity, def);
+  }
+
+  recallChart.data.datasets[0].data = recallData.map((value, index) => ({ x: index, y: value }));
+  recallChart.data.datasets[1].data = intensityData.map((value, index) => ({ x: index, y: value }));
+  recallChart.data.datasets.forEach(dataset => {
+    dataset.pointRadius = hasLiveSamples && hist.labels.length === 1 ? 2 : 0;
+  });
   recallChart.data.datasets[1].label = (def === "fs") ? "Rounding (d)" : ((def === "rs") ? "Intensity (σ)" : "Intensity (ε)");
-  recallChart.update();
+  applyDashboardChartView(hist.labels.length);
+}
+
+function readDashboardNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function sanitizeChartIntensity(value, defense) {
+  const maxBound = defense === "fs" ? 3.5 : (defense === "rs" ? 0.0003 : (defense === "afp" ? 0.0004 : 1.0));
+  return value > maxBound ? 0 : value;
+}
+
+function initDashboardChartControls(canvas) {
+  document.querySelectorAll("[data-dashboard-chart-action]").forEach(button => {
+    button.addEventListener("click", () => handleDashboardChartAction(button.dataset.dashboardChartAction));
+  });
+
+  canvas.addEventListener("wheel", event => {
+    const total = dashboardChartHistory[dashboardChartDefenseKey]?.labels.length || 0;
+    if (!recallChart?.chartArea || !total) return;
+    event.preventDefault();
+    const bounds = canvas.getBoundingClientRect();
+    const canvasX = (event.clientX - bounds.left) * (recallChart.width / bounds.width);
+    const relativeX = canvasX - recallChart.chartArea.left;
+    const anchor = Math.max(0, Math.min(1, relativeX / recallChart.chartArea.width));
+    zoomDashboardChart(event.deltaY < 0 ? 1 : -1, anchor);
+  }, { passive: false });
+
+  canvas.addEventListener("pointerdown", event => {
+    const total = dashboardChartHistory[dashboardChartDefenseKey]?.labels.length || 0;
+    if (event.button !== 0 || !recallChart?.chartArea || !total) return;
+    applyDashboardChartView(total, false);
+    dashboardChartDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startIndex: dashboardChartView.start,
+      windowSize: dashboardChartView.end - dashboardChartView.start + 1,
+      plotWidth: recallChart.chartArea.width * (canvas.clientWidth / recallChart.width)
+    };
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = "grabbing";
+  });
+
+  canvas.addEventListener("pointermove", event => {
+    const total = dashboardChartHistory[dashboardChartDefenseKey]?.labels.length || 0;
+    if (!dashboardChartDrag || dashboardChartDrag.pointerId !== event.pointerId || !total) return;
+    const delta = Math.round(
+      (dashboardChartDrag.startX - event.clientX) / dashboardChartDrag.plotWidth * dashboardChartDrag.windowSize
+    );
+    dashboardChartView.windowSize = dashboardChartDrag.windowSize;
+    dashboardChartView.start = Math.max(0, Math.min(
+      total - dashboardChartDrag.windowSize,
+      dashboardChartDrag.startIndex + delta
+    ));
+    dashboardChartView.fitAll = false;
+    dashboardChartView.followLatest = dashboardChartView.start + dashboardChartDrag.windowSize >= total;
+    applyDashboardChartView(total);
+  });
+
+  const endDrag = event => {
+    if (!dashboardChartDrag || dashboardChartDrag.pointerId !== event.pointerId) return;
+    dashboardChartDrag = null;
+    canvas.style.cursor = "grab";
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+}
+
+function handleDashboardChartAction(action) {
+  const total = dashboardChartHistory[dashboardChartDefenseKey]?.labels.length || 0;
+  if (!total) return;
+
+  applyDashboardChartView(total, false);
+  const windowSize = dashboardChartView.end - dashboardChartView.start + 1;
+  if (action === "live") {
+    if (dashboardChartView.fitAll) dashboardChartView.windowSize = Math.min(DASHBOARD_CHART_WINDOW, total);
+    dashboardChartView.followLatest = true;
+    dashboardChartView.fitAll = false;
+  } else if (action === "fit") {
+    dashboardChartView.followLatest = true;
+    dashboardChartView.fitAll = true;
+    dashboardChartView.windowSize = total;
+  } else if (action === "prev" || action === "next") {
+    const shift = Math.max(1, Math.floor(windowSize * 0.75));
+    dashboardChartView.start = action === "prev"
+      ? Math.max(0, dashboardChartView.start - shift)
+      : Math.min(total - windowSize, dashboardChartView.start + shift);
+    dashboardChartView.windowSize = windowSize;
+    dashboardChartView.fitAll = false;
+    dashboardChartView.followLatest = dashboardChartView.start + windowSize >= total;
+  } else if (action === "zoom-in") {
+    zoomDashboardChart(1);
+    return;
+  } else if (action === "zoom-out") {
+    zoomDashboardChart(-1);
+    return;
+  }
+
+  applyDashboardChartView(total);
+}
+
+function zoomDashboardChart(direction, anchor = null) {
+  const total = dashboardChartHistory[dashboardChartDefenseKey]?.labels.length || 0;
+  if (!total) return;
+
+  applyDashboardChartView(total, false);
+  const oldStart = dashboardChartView.start;
+  const oldSize = dashboardChartView.end - oldStart + 1;
+  const newSize = direction > 0
+    ? Math.max(DASHBOARD_CHART_MIN_WINDOW, Math.floor(oldSize / 1.5))
+    : Math.min(total, Math.ceil(oldSize * 1.5));
+
+  if (newSize === oldSize) return;
+  if (newSize >= total) {
+    dashboardChartView.start = 0;
+    dashboardChartView.end = total - 1;
+    dashboardChartView.windowSize = total;
+    dashboardChartView.fitAll = true;
+    dashboardChartView.followLatest = true;
+  } else {
+    const wasFollowing = dashboardChartView.followLatest;
+    const anchorRatio = anchor == null ? (wasFollowing ? 1 : 0.5) : anchor;
+    const anchorIndex = oldStart + (oldSize - 1) * anchorRatio;
+    dashboardChartView.windowSize = newSize;
+    dashboardChartView.start = Math.max(0, Math.min(
+      total - newSize,
+      Math.round(anchorIndex - (newSize - 1) * anchorRatio)
+    ));
+    dashboardChartView.end = dashboardChartView.start + newSize - 1;
+    dashboardChartView.fitAll = false;
+    dashboardChartView.followLatest = wasFollowing && dashboardChartView.end === total - 1;
+  }
+
+  applyDashboardChartView(total);
+}
+
+function applyDashboardChartView(total, redraw = true) {
+  if (!recallChart) return;
+
+  if (total === 0) {
+    dashboardChartView.start = 0;
+    dashboardChartView.end = -1;
+    delete recallChart.options.scales.x.min;
+    delete recallChart.options.scales.x.max;
+  } else if (dashboardChartView.fitAll) {
+    dashboardChartView.start = 0;
+    dashboardChartView.end = total - 1;
+    dashboardChartView.windowSize = total;
+  } else if (dashboardChartView.followLatest) {
+    dashboardChartView.end = total - 1;
+    dashboardChartView.start = Math.max(0, dashboardChartView.end - dashboardChartView.windowSize + 1);
+  } else {
+    dashboardChartView.start = Math.max(0, Math.min(total - 1, dashboardChartView.start));
+    dashboardChartView.end = Math.min(total - 1, dashboardChartView.start + dashboardChartView.windowSize - 1);
+    dashboardChartView.windowSize = dashboardChartView.end - dashboardChartView.start + 1;
+  }
+
+  if (total > 0) {
+    recallChart.options.scales.x.min = dashboardChartView.start;
+    recallChart.options.scales.x.max = dashboardChartView.end;
+  }
+
+  syncDashboardChartControls(total);
+  if (redraw) recallChart.update("none");
+}
+
+function syncDashboardChartControls(total) {
+  const visibleCount = dashboardChartView.end >= dashboardChartView.start
+    ? dashboardChartView.end - dashboardChartView.start + 1
+    : 0;
+  const disabled = {
+    prev: total === 0 || dashboardChartView.start === 0,
+    "zoom-out": total === 0 || visibleCount >= total,
+    "zoom-in": total === 0 || visibleCount <= DASHBOARD_CHART_MIN_WINDOW,
+    next: total === 0 || dashboardChartView.end >= total - 1,
+    fit: total === 0 || (visibleCount >= total && dashboardChartView.fitAll),
+    live: total === 0 || dashboardChartView.followLatest
+  };
+
+  document.querySelectorAll("[data-dashboard-chart-action]").forEach(button => {
+    const action = button.dataset.dashboardChartAction;
+    button.disabled = Boolean(disabled[action]);
+    const isLive = action === "live" && dashboardChartView.followLatest;
+    button.classList.toggle("is-active", isLive);
+    if (action === "live") button.setAttribute("aria-pressed", String(isLive));
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -989,7 +1291,7 @@ function syncDashboard(payload) {
 
   // 5. Chart
   if (payload.history) {
-    updateChart(payload.history, payload.afp ? payload.afp.defense_name : currentDefenseName);
+    updateChart(payload.history, payload.afp ? payload.afp.defense_name : currentDefenseName, payload);
   }
 }
 

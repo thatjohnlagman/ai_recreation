@@ -9,6 +9,8 @@ datasets/demo/*_20k.csv
 operator_token.txt
 .operator_token
 create_package.py
+/chapter 4-5 and experiment paper.pdf
 
 runtime_state/*.sqlite3*
+runtime_state/research_runs/
 scratch/

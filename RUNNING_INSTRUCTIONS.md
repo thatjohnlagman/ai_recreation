@@ -67,6 +67,11 @@ Choose from the interactive menu:
 * **`[5]` Continuous Traffic Stream**: Streams mixed benign and attack flows in real time to the live dashboard.
 * **`[0]` Exit**
 
+Keep this attacker console running while the dashboard is open. On the Results page,
+**Compute Live Benchmark** starts the same continuous recorded-flow stream in this
+terminal (and changes to **Stop Live Benchmark** while it is active). The dashboard
+control is available only when the configured IDS target is localhost.
+
 ### Direct CLI Commands (Headless / Non-Interactive):
 ```powershell
 # Send 5 benign flows
@@ -109,7 +114,19 @@ python operator_benchmarks.py --mode reset
 
 ---
 
-## Step 6: (Optional) Run Automated Tests
+## Step 6: (Optional) Generate the Full B2 Run Log
+
+1. Keep the dashboard server running and open the Results page.
+2. Expand **Recorded Experiment Results** and select **Run Full Experiment**.
+3. Confirm the full matrix. The runner evaluates 252 runs of 144 batches × 500 samples and can take a long time.
+4. Monitor run and batch progress. Cancelled or failed work is not presented as a completed CSV.
+5. When complete, download `B2_Complete_All_Runs.csv`.
+
+This offline research run uses the frozen evaluation manifest and research-specific controller/defense settings. It is separate from **Compute Live Benchmark**, does not control `attacker_sim.py`, and writes outputs/caches to the ignored `runtime_state/research_runs/` directory.
+
+---
+
+## Step 7: (Optional) Run Automated Tests
 
 ```powershell
 # Run the pytest test suite

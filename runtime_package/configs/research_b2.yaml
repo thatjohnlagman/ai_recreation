@@ -1,0 +1,117 @@
+protocol:
+  name: "B2 Complete All Runs"
+  source: "../expanded_data/docs/EXPERIMENT_PROTOCOL.md"
+  batch_size: 500
+  expected_batches: 144
+  expected_measurement_rows: 72000
+  zero_division_value: 0.0
+  primary_seeds: [42, 43, 44, 45, 46]
+  sensitivity_seeds: [42, 43, 44]
+
+defenses:
+  afp:
+    label: "AFP"
+    csv_parameter: "εbase"
+    base_intensity: 0.0003
+    intensity_min: 0.0
+    intensity_max: 0.0003
+    alpha: 0.5
+  rs:
+    label: "RS"
+    csv_parameter: "σ"
+    base_intensity: 0.0002
+    intensity_min: 0.0
+    intensity_max: 0.0002
+    ensemble_size: 11
+  fs:
+    label: "FS"
+    csv_parameter: "Squeezing"
+    base_intensity: 2.0
+    intensity_min: 0.0
+    intensity_max: 2.0
+
+scenarios:
+  - id: "silent_probing"
+    label: "Silent probing"
+    run_token: "SilentProbing"
+    noise_token: "SilentProbingScenario"
+    attack_seed: 42
+  - id: "surrogate_transfer"
+    label: "Surrogate transferability"
+    run_token: "SurrogateTransfer"
+    noise_token: "SurrogateTransferAttack"
+    attack_seed: 42
+  - id: "decision_boundary"
+    label: "Decision-boundary attack"
+    run_token: "DecisionBoundary"
+    noise_token: "DecisionBoundaryAttack"
+    attack_seed: 42
+
+controllers:
+  C1:
+    id: "C1"
+    window_size: 5
+    Rcritical: 0.85
+    Rmin: 0.95
+    fast_decay: 0.40
+    slow_decay: 0.90
+    growth_factor: 1.05
+  C2:
+    id: "C2"
+    window_size: 3
+    Rcritical: 0.85
+    Rmin: 0.95
+    fast_decay: 0.40
+    slow_decay: 0.90
+    growth_factor: 1.05
+  C3:
+    id: "C3"
+    window_size: 20
+    Rcritical: 0.85
+    Rmin: 0.95
+    fast_decay: 0.40
+    slow_decay: 0.90
+    growth_factor: 1.05
+  C4:
+    id: "C4"
+    window_size: 5
+    Rcritical: 0.80
+    Rmin: 0.90
+    fast_decay: 0.40
+    slow_decay: 0.90
+    growth_factor: 1.05
+  C5:
+    id: "C5"
+    window_size: 5
+    Rcritical: 0.90
+    Rmin: 0.97
+    fast_decay: 0.40
+    slow_decay: 0.90
+    growth_factor: 1.05
+  C6:
+    id: "C6"
+    window_size: 5
+    Rcritical: 0.85
+    Rmin: 0.95
+    fast_decay: 0.60
+    slow_decay: 0.95
+    growth_factor: 1.02
+  C7:
+    id: "C7"
+    window_size: 5
+    Rcritical: 0.85
+    Rmin: 0.95
+    fast_decay: 0.25
+    slow_decay: 0.80
+    growth_factor: 1.10
+
+attacks:
+  surrogate_transfer:
+    query_subset_fraction: 0.20
+    maximum_feature_modifications: null
+    preserve_protected_features: true
+  decision_boundary:
+    max_queries_per_sample: 50
+    binary_search_steps: 10
+    n_attack_samples: 200
+    preserve_protected_features: true

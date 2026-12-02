@@ -782,6 +782,10 @@ body {
   padding-left: 8px;
 }
 
+.text-center {
+  text-align: center;
+}
+
 .text-right {
   text-align: right;
 }
@@ -1388,6 +1392,54 @@ body {
 .chart-canvas-container {
   height: 180px;
   width: 100%;
+}
+
+.stock-chart-header {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stock-chart-toolbar,
+.stock-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stock-chart-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.stock-chart-control {
+  min-width: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background: var(--bg-card-sub);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.stock-chart-control:hover:not(:disabled),
+.stock-chart-control.is-active {
+  border-color: var(--accent-blue);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.stock-chart-control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#recallChart {
+  touch-action: none;
+  cursor: grab;
 }
 
 /* --------------------------------------------------------------------------

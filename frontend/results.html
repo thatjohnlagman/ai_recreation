@@ -74,6 +74,27 @@
       box-sizing: border-box;
     }
 
+    .results-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 30px;
+      padding: 12px 24px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      position: sticky;
+      top: 60px;
+      z-index: 999;
+    }
+
+    .config-summary-table th.text-center {
+      text-align: center;
+    }
+
+    .base-ra-summary-table th.text-center {
+      text-align: center;
+    }
+
     /* Side-by-Side Comparison Columns */
     .comparison-columns-container {
       display: grid;
@@ -165,6 +186,10 @@
       max-width: 100%;
     }
 
+    .prf-val.blue { color: #3b82f6; }
+    .prf-val.green { color: #10b981; }
+    .prf-val.purple { color: #8b5cf6; }
+
     .prf-lbl {
       font-size: 9px;
       font-weight: 600;
@@ -196,6 +221,7 @@
       justify-content: space-between;
       margin-bottom: 4px;
       min-width: 0;
+      gap: 10px;
     }
 
     .column-chart-title {
@@ -216,6 +242,59 @@
       font-size: 10px;
       color: var(--text-muted);
       flex-shrink: 0;
+    }
+
+    .ra-chart-header-actions,
+    .ra-chart-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ra-chart-header-actions {
+      flex-shrink: 0;
+    }
+
+    .ra-chart-control {
+      min-width: 32px;
+      padding: 4px 7px;
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      background: var(--bg-card-sub);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 10px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+
+    .ra-chart-control:hover:not(:disabled),
+    .ra-chart-control.is-active {
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    .ra-chart-control:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #raChart {
+      touch-action: none;
+      cursor: grab;
+    }
+
+    @media (max-width: 760px) {
+      .column-chart-header {
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .ra-chart-header-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
     }
 
     .legend-dot {
@@ -250,6 +329,632 @@
     @media (max-width: 1100px) {
       .bottom-two-cards-grid {
         grid-template-columns: 1fr;
+      }
+    }
+
+    .system-performance-grid {
+      display: grid;
+      grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+      gap: 24px;
+      padding: 20px;
+      min-width: 0;
+    }
+
+    .system-performance-grid > * {
+      min-width: 0;
+    }
+
+    .c1-c7-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+      margin-top: 12px;
+      min-width: 0;
+    }
+
+    .research-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      padding: 20px;
+      min-width: 0;
+    }
+
+    .research-chart-card {
+      min-width: 0;
+      overflow: hidden;
+      background: rgba(15, 23, 42, 0.2);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .research-chart-container {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      min-width: 0;
+    }
+
+    .research-chart-container canvas {
+      display: block;
+      max-width: 100%;
+    }
+
+    .paired-change-card {
+      grid-column: 1 / -1;
+    }
+
+    .paired-change-subtitle {
+      margin: 0 0 14px;
+      color: var(--text-muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .paired-change-chart-container {
+      height: 280px;
+    }
+
+    .study-evidence {
+      margin: 0 20px 20px;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background: var(--bg-card-sub);
+    }
+
+    .study-evidence > summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .study-evidence > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .study-evidence > summary::after {
+      content: "+";
+      color: var(--text-secondary);
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .study-evidence[open] > summary::after {
+      content: "-";
+    }
+
+    .study-evidence-summary-copy {
+      display: grid;
+      gap: 3px;
+    }
+
+    .study-evidence-title {
+      font-weight: 700;
+    }
+
+    .study-evidence-subtitle {
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .study-evidence-badge {
+      margin-left: auto;
+      padding: 4px 8px;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.1);
+      color: #10b981;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .study-evidence-content {
+      display: grid;
+      gap: 16px;
+      margin-top: 16px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 8px 4px 4px;
+    }
+
+    .study-design-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .study-design-item {
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-card);
+    }
+
+    .study-design-item strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--text-primary);
+    }
+
+    .b2-experiment-panel {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-card);
+    }
+
+    .b2-experiment-panel h3,
+    .b2-experiment-panel p {
+      margin: 0;
+    }
+
+    .b2-experiment-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .b2-experiment-progress {
+      width: 100%;
+      height: 10px;
+      accent-color: var(--accent-blue);
+    }
+
+    .b2-experiment-status {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .b2-experiment-error {
+      color: #fca5a5;
+      font-size: 12px;
+    }
+
+    .b2-results-explorer {
+      display: grid;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .b2-results-explorer h4,
+    .b2-results-explorer p {
+      margin: 0;
+    }
+
+    .b2-results-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .b2-results-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .b2-results-controls select {
+      min-height: 34px;
+      padding: 6px 9px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font: inherit;
+    }
+
+    .b2-results-chart-wrap {
+      position: relative;
+      height: 340px;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-card);
+    }
+
+    .config-comparison-layout,
+    .base-ra-comparison-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.85fr);
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    .base-ra-comparison-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .config-comparison-layout .table-container,
+    .base-ra-comparison-layout .table-container {
+      min-width: 0;
+    }
+
+    .config-comparison-chart-card {
+      display: grid;
+      grid-template-rows: auto minmax(240px, 1fr) auto;
+      min-width: 0;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.2);
+    }
+
+    .config-comparison-chart-card h3,
+    .config-comparison-chart-card p {
+      margin: 0;
+    }
+
+    .config-comparison-chart-card h3 {
+      color: var(--text-secondary);
+      font-size: 13px;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .config-comparison-chart-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 260px;
+    }
+
+    .config-comparison-chart-note {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media (max-width: 1100px) {
+      .config-comparison-layout,
+      .base-ra-comparison-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .study-evidence-table-wrap {
+      overflow-x: auto;
+    }
+
+    .study-evidence-table {
+      min-width: 680px;
+    }
+
+    .study-evidence-table thead th {
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(59, 130, 246, 0.12);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .sensitivity-sort-button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      cursor: pointer;
+    }
+
+    #sensitivity-evidence-table th:not(:first-child) .sensitivity-sort-button {
+      justify-content: center;
+    }
+
+    .sensitivity-sort-button:hover,
+    .sensitivity-sort-button:focus-visible {
+      color: var(--accent-blue);
+    }
+
+    .sensitivity-sort-button:focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+
+    .sensitivity-sort-indicator {
+      color: var(--accent-blue);
+      font-size: 11px;
+    }
+
+    .study-evidence-table tbody td {
+      padding: 10px 15px;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .study-evidence-table th:not(:first-child),
+    .study-evidence-table td:not(:first-child) {
+      text-align: center;
+    }
+
+    .sensitivity-evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .sensitivity-evidence-card h4 {
+      margin: 0 0 10px;
+      color: var(--text-primary);
+      text-align: center;
+    }
+
+    .sensitivity-evidence-chart {
+      position: relative;
+      height: 230px;
+      min-width: 0;
+    }
+
+    .sensitivity-evidence-note {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .study-evidence-note {
+      margin: 0;
+      padding: 12px;
+      border-left: 3px solid var(--accent-blue);
+      background: var(--bg-card);
+    }
+
+    .appendix-batch-log {
+      display: grid;
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .appendix-batch-log-heading,
+    .appendix-batch-log-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .appendix-batch-log-heading h3,
+    .appendix-batch-log-heading p {
+      margin: 0;
+    }
+
+    .appendix-batch-log-heading p,
+    .appendix-batch-log-note,
+    .appendix-batch-log-hint {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .appendix-batch-log-tag {
+      padding: 4px 8px;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 999px;
+      color: #60a5fa;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .appendix-batch-log-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .appendix-batch-log-summary > div {
+      display: grid;
+      gap: 4px;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-card);
+    }
+
+    .appendix-batch-log-summary span {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .appendix-batch-log-summary strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono, monospace);
+      font-size: 16px;
+    }
+
+    .appendix-batch-chart-wrap {
+      position: relative;
+      height: 300px;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-card);
+    }
+
+    .appendix-batch-log-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .appendix-batch-log-controls select,
+    .appendix-batch-log-controls input {
+      min-height: 34px;
+      padding: 6px 9px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font: inherit;
+    }
+
+    .appendix-batch-log-controls input {
+      width: 140px;
+    }
+
+    .appendix-batch-table-wrap {
+      max-height: 420px;
+      overflow: auto;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+    }
+
+    .appendix-batch-table {
+      width: 100%;
+      min-width: 920px;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    .appendix-batch-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 9px 10px;
+      background: var(--bg-card-sub);
+    }
+
+    .appendix-batch-table tbody tr {
+      cursor: pointer;
+    }
+
+    .appendix-batch-table tbody tr:hover,
+    .appendix-batch-table tbody tr.is-focused {
+      background: rgba(59, 130, 246, 0.14);
+    }
+
+    .appendix-batch-state {
+      font-weight: 700;
+    }
+
+    .appendix-batch-state.red { color: #f87171; }
+    .appendix-batch-state.yellow { color: #fbbf24; }
+    .appendix-batch-state.green { color: #34d399; }
+
+    .appendix-batch-log-error {
+      padding: 12px;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: 8px;
+      background: rgba(127, 29, 29, 0.16);
+      color: #fca5a5;
+    }
+
+    @media (max-width: 1100px) {
+      .system-performance-grid,
+      .research-charts-grid,
+      .sensitivity-evidence-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .c1-c7-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 700px) {
+      .results-page .app-header {
+        height: auto;
+        min-height: 60px;
+        padding: 8px 14px;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .results-page .header-right {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .results-nav {
+        position: static;
+        gap: 8px 16px;
+        padding: 10px 14px;
+      }
+
+      .results-workspace-content {
+        padding: 14px;
+      }
+
+      .system-performance-grid,
+      .research-charts-grid {
+        padding: 14px;
+        gap: 14px;
+      }
+
+      .study-evidence {
+        margin: 0 14px 14px;
+        padding: 8px;
+      }
+
+      .study-evidence > summary {
+        align-items: flex-start;
+        padding: 12px;
+      }
+
+      .study-evidence-badge {
+        display: none;
+      }
+
+      .c1-c7-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .appendix-batch-log-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .appendix-batch-chart-wrap {
+        height: 250px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .results-workspace-content {
+        padding: 10px;
+      }
+
+      .research-chart-card {
+        padding: 12px;
+      }
+
+      .c1-c7-grid {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
@@ -437,7 +1142,7 @@
   </style>
 </head>
 
-<body>
+<body class="results-page">
   <div class="app-container">
     <header class="app-header">
       <div class="header-left">
@@ -447,10 +1152,7 @@
         </div>
       </div>
       <div class="header-right">
-        <span class="telemetry-chip" style="margin-right: 10px;">
-          <span class="pulse-dot"></span>
-          Live Stream Synced
-        </span>
+        <button class="btn-subtle btn-toggle-benchmark" onclick="toggleLiveBenchmark()">Compute Live Benchmark</button>
 
         <!-- Theme Toggle Button -->
         <button class="theme-toggle-btn icon-only" id="theme-toggle-btn" aria-label="Toggle Light and Dark Mode"
@@ -480,8 +1182,7 @@
     </header>
 
     <!-- Main Navigation Bar -->
-    <nav class="main-nav-bar"
-      style="display: flex; gap: 30px; padding: 12px 24px; background: var(--bg-card); border-bottom: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0,0,0,0.05); position: sticky; top: 60px; z-index: 999;">
+    <nav class="main-nav-bar results-nav">
       <a href="/"
         style="color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; padding-bottom: 4px; transition: color 0.2s;"
         onmouseover="this.style.color='var(--text-primary)'" onmouseout="this.style.color='var(--text-muted)'">
@@ -548,8 +1249,6 @@
               <span class="telemetry-chip">
                 Continuous Traffic: <strong id="lbl-session-traffic" style="font-family: var(--font-mono, monospace); color: var(--text-primary); margin-left: 2px;">0</strong>
               </span>
-              <button class="btn-subtle btn-toggle-benchmark" onclick="toggleLiveBenchmark()" style="padding: 4px 12px; font-size: 10px; border-radius: 4px; cursor: pointer;">Compute Live Benchmark</button>
-              
               <button class="btn-action" onclick="exportResultsCSV()">Export CSV</button>
             </div>
           </div>
@@ -686,7 +1385,7 @@
             <h2 class="panel-title">System Performance: Base vs. Recall-Aware Telemetry</h2>
           </div>
           
-          <div style="display: grid; grid-template-columns: 300px 1fr; gap: 24px; padding: 20px;">
+          <div class="system-performance-grid">
             
             <!-- Left Sidebar: PRF metrics -->
             <div style="display: flex; flex-direction: column; justify-content: center; gap: 16px;">
@@ -697,17 +1396,17 @@
                 <div class="prf-card-grid">
                   <div class="prf-mini-card">
                     <span class="prf-badge blue">P</span>
-                    <span class="prf-val font-mono" id="base-p-val">100.0%</span>
+                    <span class="prf-val font-mono blue" id="base-p-val">100.0%</span>
                     <span class="prf-lbl">PRECISION</span>
                   </div>
                   <div class="prf-mini-card">
                     <span class="prf-badge green">R</span>
-                    <span class="prf-val font-mono" id="base-r-val">77.8%</span>
+                    <span class="prf-val font-mono green" id="base-r-val">77.8%</span>
                     <span class="prf-lbl">RECALL</span>
                   </div>
                   <div class="prf-mini-card">
                     <span class="prf-badge purple">F1</span>
-                    <span class="prf-val font-mono" id="base-f1-val">87.5%</span>
+                    <span class="prf-val font-mono purple" id="base-f1-val">87.5%</span>
                     <span class="prf-lbl">F1-SCORE</span>
                   </div>
                 </div>
@@ -718,18 +1417,18 @@
                 <div style="font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">(Recall-Aware)</div>
                 <div class="prf-card-grid">
                   <div class="prf-mini-card">
-                    <span class="prf-badge blue">P</span>
-                    <span class="prf-val font-mono" id="ra-p-val">100.0%</span>
+                    <span class="prf-badge purple">P</span>
+                    <span class="prf-val font-mono purple" id="ra-p-val">100.0%</span>
                     <span class="prf-lbl">PRECISION</span>
                   </div>
                   <div class="prf-mini-card">
                     <span class="prf-badge green">R</span>
-                    <span class="prf-val font-mono" id="ra-r-val">89.4%</span>
+                    <span class="prf-val font-mono green" id="ra-r-val">89.4%</span>
                     <span class="prf-lbl">RECALL</span>
                   </div>
                   <div class="prf-mini-card">
-                    <span class="prf-badge purple">F1</span>
-                    <span class="prf-val font-mono" id="ra-f1-val">94.4%</span>
+                    <span class="prf-badge blue">F1</span>
+                    <span class="prf-val font-mono blue" id="ra-f1-val">94.4%</span>
                     <span class="prf-lbl">F1-SCORE</span>
                   </div>
                 </div>
@@ -741,9 +1440,19 @@
             <div style="display: flex; flex-direction: column; background: rgba(15, 23, 42, 0.2); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px;">
                <div class="column-chart-header" style="margin-bottom: 16px;">
                  <span class="column-chart-title" style="font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">Recall vs. Intensity (Recall-Aware)</span>
-                 <div class="column-chart-legend">
-                   <span><span class="legend-dot green"></span>Recall</span>
-                   <span><span class="legend-dot red"></span>Intensity</span>
+                 <div class="ra-chart-header-actions">
+                   <div class="column-chart-legend">
+                     <span><span class="legend-dot green"></span>Recall</span>
+                     <span><span class="legend-dot red"></span>Intensity</span>
+                   </div>
+                   <div class="ra-chart-controls" role="group" aria-label="Recall vs. intensity chart controls">
+                     <button class="ra-chart-control" type="button" data-chart-action="prev" title="Pan to earlier samples" aria-label="Pan to earlier samples">Prev</button>
+                     <button class="ra-chart-control" type="button" data-chart-action="zoom-out" title="Zoom out" aria-label="Zoom out">-</button>
+                     <button class="ra-chart-control" type="button" data-chart-action="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+                     <button class="ra-chart-control" type="button" data-chart-action="next" title="Pan to later samples" aria-label="Pan to later samples">Next</button>
+                     <button class="ra-chart-control" type="button" data-chart-action="fit" title="Show all samples" aria-label="Show all samples">Fit</button>
+                     <button class="ra-chart-control" type="button" data-chart-action="live" title="Follow newest samples" aria-label="Follow newest samples" aria-pressed="true">Live</button>
+                   </div>
                  </div>
                </div>
                <div class="chart-canvas-container" style="flex: 1; min-height: 220px;">
@@ -760,23 +1469,34 @@
             <h2 class="panel-title">Operator Summary: Base vs. Recall-Aware Comparison &amp; Impact Deltas</h2>
             
           </div>
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Defense</th>
-                  <th class="text-center">Base (P / F1 / R)</th>
-                  <th class="text-center">RA (P / F1 / R)</th>
-                  <th class="text-center">Deltas (P / F1 / R)</th>
-                  <th class="text-center">Evasions Prevented</th>
-                </tr>
-              </thead>
-              <tbody id="summary-tbody">
-                <tr>
-                  <td colspan="7" style="text-align:center; padding: 20px; color: var(--text-muted);">Loading comparison summary...</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="base-ra-comparison-layout">
+            <div class="table-container">
+              <table class="data-table base-ra-summary-table">
+                <thead>
+                  <tr>
+                    <th>Defense</th>
+                    <th class="text-center">Base (P / F1 / R)</th>
+                    <th class="text-center">RA (P / F1 / R)</th>
+                    <th class="text-center">Deltas (P / F1 / R)</th>
+                    <th class="text-center">Evasions Prevented</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-tbody">
+                  <tr>
+                    <td colspan="7" style="text-align:center; padding: 20px; color: var(--text-muted);">Loading comparison summary...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <section class="config-comparison-chart-card" aria-labelledby="base-ra-comparison-chart-title">
+              <h3 id="base-ra-comparison-chart-title">Base vs Recall-Aware Scores</h3>
+              <div class="config-comparison-chart-wrap">
+                <canvas id="base-ra-comparison-chart" role="img" aria-label="Base and Recall-Aware precision, F1, and recall comparison"></canvas>
+              </div>
+              <p class="config-comparison-chart-note" id="base-ra-comparison-chart-note">
+                Hover to see the impact deltas in percentage points.
+              </p>
+            </section>
           </div>
         </div>
 
@@ -784,13 +1504,13 @@
         <div class="panel-card" style="margin-bottom: 16px;">
           <div class="panel-header-inline">
             <div class="header-inline-left">
-              <h2 class="panel-title">Recall-Aware Configurations (C1-C7)</h2>
+              <h2 class="panel-title">Current Runtime Controller Settings (C1-C7)</h2>
               
             </div>
-            <span class="insp-card-label" style="font-size: 11px;">Dynamic Modes</span>
+            <span class="insp-card-label" style="font-size: 11px;">Live Demo Settings</span>
           </div>
           
-          <div class="c1-c7-grid" id="c1-c7-container" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; width: 100%; margin-top: 12px;">
+          <div class="c1-c7-grid" id="c1-c7-container">
              <!-- populated by JS -->
           </div>
         </div>
@@ -801,22 +1521,33 @@
             <h2 class="panel-title">Operator Summary: Config Comparison (C1-C7)</h2>
             
           </div>
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Config</th>
-                  <th class="text-center">Active Def (P / F1 / R)</th>
-                  <th class="text-center">Base (P / F1 / R)</th>
-                  <th class="text-center">Deltas (P / F1 / R)</th>
-                </tr>
-              </thead>
-              <tbody id="config-summary-tbody">
-                <tr>
-                  <td colspan="6" style="text-align:center; padding: 20px; color: var(--text-muted);">Loading config summary...</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="config-comparison-layout">
+            <div class="table-container">
+              <table class="data-table config-summary-table">
+                <thead>
+                  <tr>
+                    <th>Config</th>
+                    <th class="text-center">Active Def (P / F1 / R)</th>
+                    <th class="text-center">Base (P / F1 / R)</th>
+                    <th class="text-center">Deltas (P / F1 / R)</th>
+                  </tr>
+                </thead>
+                <tbody id="config-summary-tbody">
+                  <tr>
+                    <td colspan="6" style="text-align:center; padding: 20px; color: var(--text-muted);">Loading config summary...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <section class="config-comparison-chart-card" aria-labelledby="config-comparison-chart-title">
+              <h3 id="config-comparison-chart-title">Precision, F1, and Recall by Configuration</h3>
+              <div class="config-comparison-chart-wrap">
+                <canvas id="config-comparison-chart" role="img" aria-label="Precision, F1, and recall line chart for configurations C1 through C7"></canvas>
+              </div>
+              <p class="config-comparison-chart-note" id="config-comparison-chart-note">
+                Y-axis is zoomed to show metric differences.
+              </p>
+            </section>
           </div>
         </div>
         
@@ -825,28 +1556,247 @@
           <div class="panel-header">
             <h2 class="panel-title">Recorded Research Results (Phase 11c)</h2>
           </div>
-          <div style="padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+          <div class="research-charts-grid">
             <!-- Chart 1: Base vs RA Recall -->
-            <div style="background: rgba(15, 23, 42, 0.2); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+            <div class="research-chart-card">
               <h3 style="font-size: 13px; text-align: center; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 12px;">Base vs RA Recall by Defense</h3>
-              <div style="position: relative; height: 220px; width: 100%;"><canvas id="chart-base-c1-recall"></canvas></div>
+              <div class="research-chart-container"><canvas id="chart-base-c1-recall"></canvas></div>
             </div>
             <!-- Chart 2: Base vs RA F1 -->
-            <div style="background: rgba(15, 23, 42, 0.2); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+            <div class="research-chart-card">
               <h3 style="font-size: 13px; text-align: center; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 12px;">Base vs RA F1-Score by Defense</h3>
-              <div style="position: relative; height: 220px; width: 100%;"><canvas id="chart-base-c1-f1"></canvas></div>
+              <div class="research-chart-container"><canvas id="chart-base-c1-f1"></canvas></div>
             </div>
             <!-- Chart 3: Precision Change -->
-            <div style="background: rgba(15, 23, 42, 0.2); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+            <div class="research-chart-card">
               <h3 style="font-size: 13px; text-align: center; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 12px;">Precision Change: RA vs Base</h3>
-              <div style="position: relative; height: 220px; width: 100%;"><canvas id="chart-prec-diff"></canvas></div>
+              <div class="research-chart-container"><canvas id="chart-prec-diff"></canvas></div>
             </div>
             <!-- Chart 4: Sensitivity C1-C7 -->
-            <div style="background: rgba(15, 23, 42, 0.2); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px;">
+            <div class="research-chart-card">
               <h3 style="font-size: 13px; text-align: center; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 12px;">Recall Across Sensitivity Configurations (C1-C7)</h3>
-              <div style="position: relative; height: 220px; width: 100%;"><canvas id="chart-sensitivity"></canvas></div>
+              <div class="research-chart-container"><canvas id="chart-sensitivity"></canvas></div>
+              <p class="sensitivity-evidence-note">Zoomed recall axis; sensitivity results are descriptive, not significance-tested.</p>
+            </div>
+            <div class="research-chart-card paired-change-card">
+              <h3 style="font-size: 13px; text-align: center; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px;">Paired Mean Change: C1 vs. Base</h3>
+              <p class="paired-change-subtitle">Difference in pooled mean scores, shown in percentage points (pp).</p>
+              <div class="research-chart-container paired-change-chart-container">
+                <canvas id="chart-paired-change" role="img" aria-label="Paired mean changes in precision, recall, and F1 for AFP, RS, and FS"></canvas>
+              </div>
             </div>
           </div>
+        </div>
+        <div class="panel-card" style="margin-top: 16px;">
+          <details class="study-evidence" id="study-evidence-details">
+            <summary>
+              <span class="study-evidence-summary-copy">
+                <span class="study-evidence-title">Recorded Experiment Results</span>
+                <span class="study-evidence-subtitle">Reference experiment evidence and live benchmark telemetry</span>
+              </span>
+              <span class="study-evidence-badge">PLATFORM SOURCE</span>
+            </summary>
+            <div class="study-evidence-content">
+              <section class="b2-experiment-panel" aria-labelledby="b2-experiment-title">
+                <h3 id="b2-experiment-title">Generate Full Experiment Run Log</h3>
+                <p>
+                  Run the complete evaluation workflow directly on its measurement batches, then download
+                  the resulting CSV. This is separate from the live attacker stream.
+                </p>
+                <p class="b2-experiment-status">
+                  252 runs · 144 batches per run · 500 samples per batch (18,144,000 sample evaluations).
+                  Full runs can take a long time; incomplete runs are not offered as completed results.
+                </p>
+                <div class="b2-experiment-controls">
+                  <button class="btn-action" id="b2-experiment-start" type="button">Run Full Experiment</button>
+                  <button class="btn-subtle" id="b2-experiment-cancel" type="button" hidden>Cancel Run</button>
+                  <a class="btn-subtle" id="b2-experiment-download" href="/api/research/b2/download" hidden>
+                    Download B2_Complete_All_Runs.csv
+                  </a>
+                  <button class="btn-subtle" id="b2-results-visualize" type="button" hidden>
+                    Visualize completed CSV
+                  </button>
+                </div>
+                <progress class="b2-experiment-progress" id="b2-experiment-progress" max="100" value="0"></progress>
+                <p class="b2-experiment-status" id="b2-experiment-status" role="status" aria-live="polite">
+                  Checking experiment runner…
+                </p>
+                <p class="b2-experiment-error" id="b2-experiment-error" role="alert" hidden></p>
+                <p class="b2-experiment-error" id="b2-results-error" role="alert" hidden></p>
+                <section class="b2-results-explorer" id="b2-results-explorer" aria-labelledby="b2-results-title" hidden>
+                  <h4 id="b2-results-title">Generated run-log visualization</h4>
+                  <div class="b2-results-controls">
+                    <label for="b2-results-attack">Attack
+                      <select id="b2-results-attack"></select>
+                    </label>
+                    <label for="b2-results-defense">Defense
+                      <select id="b2-results-defense"></select>
+                    </label>
+                    <label for="b2-results-metric">Metric
+                      <select id="b2-results-metric">
+                        <option value="Recall (%)">Recall</option>
+                        <option value="Precision (%)">Precision</option>
+                        <option value="F1-Score (%)">F1 score</option>
+                        <option value="Perturbation Intensity">Perturbation intensity</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p class="b2-experiment-status" id="b2-results-summary" role="status" aria-live="polite"></p>
+                  <div class="b2-results-chart-wrap">
+                    <canvas id="b2-results-chart" role="img" aria-label="Generated experiment metrics by batch and controller configuration"></canvas>
+                  </div>
+                </section>
+              </section>
+
+              <div class="study-design-grid">
+                <div class="study-design-item">
+                  <strong>Primary evaluation setup</strong>
+                  3 attacks x 3 defenses x 2 conditions x 5 seeds (42-46): 90 runs.
+                </div>
+                <div class="study-design-item">
+                  <strong>Scored data</strong>
+                  72,000 measurement flows in 144 batches of 500; the separate 18,000-flow crafting pool is not scored.
+                </div>
+                <div class="study-design-item">
+                  <strong>Attack scenarios</strong>
+                  Silent probing, surrogate transfer, and decision-boundary attack.
+                </div>
+                <div class="study-design-item">
+                  <strong>Primary inference</strong>
+                  Two-tailed paired t-test; alpha = 0.05; pairing key: seed, attack, defense, batch ID.
+                </div>
+              </div>
+
+              <div>
+                <h3>Primary results: Base vs. C1</h3>
+                <div class="study-evidence-table-wrap">
+                  <table class="data-table study-evidence-table">
+                    <thead>
+                      <tr>
+                        <th>Defense</th>
+                        <th>Metric</th>
+                        <th>Mean change</th>
+                        <th>Matched pairs</th>
+                        <th>Reported p-value</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>AFP</td><td>Precision</td><td>-0.36 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>AFP</td><td>Recall</td><td>+12.97 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>AFP</td><td>F1</td><td>+7.31 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>RS</td><td>Precision</td><td>-0.36 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>RS</td><td>Recall</td><td>+12.64 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>RS</td><td>F1</td><td>+7.11 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>FS</td><td>Precision</td><td>-0.13 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>FS</td><td>Recall</td><td>+0.77 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                      <tr><td>FS</td><td>F1</td><td>+0.36 pp</td><td>2,160</td><td>&lt; 0.001</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="study-design-grid">
+                <div class="study-design-item">
+                  <strong>C1-C7 sensitivity</strong>
+                  3 attacks x 3 defenses x 7 configurations x 3 seeds (42-44): 189 runs.
+                </div>
+                <div class="study-design-item">
+                  <strong>Sensitivity sample size</strong>
+                  1,296 batch scores per defense/configuration. These comparisons are descriptive; no significance tests are reported.
+                </div>
+              </div>
+
+              <div>
+                <h3>Sensitivity results: C1-C7 by defense</h3>
+                <div class="sensitivity-evidence-grid">
+                  <div class="research-chart-card sensitivity-evidence-card">
+                    <h4>Precision</h4>
+                    <div class="sensitivity-evidence-chart"><canvas id="chart-sensitivity-precision"></canvas></div>
+                  </div>
+                  <div class="research-chart-card sensitivity-evidence-card">
+                    <h4>F1 score</h4>
+                    <div class="sensitivity-evidence-chart"><canvas id="chart-sensitivity-f1"></canvas></div>
+                  </div>
+                  <div class="research-chart-card sensitivity-evidence-card">
+                    <h4>Recall</h4>
+                    <div class="sensitivity-evidence-chart"><canvas id="chart-sensitivity-recall"></canvas></div>
+                  </div>
+                </div>
+                <p class="sensitivity-evidence-note">Each line represents a defense across C1-C7. The y-axes are zoomed to show small differences; exact values are listed below.</p>
+                <div class="study-evidence-table-wrap">
+                  <table class="data-table study-evidence-table" id="sensitivity-evidence-table">
+                    <thead>
+                      <tr>
+                        <th scope="col"><button class="sensitivity-sort-button" type="button" data-sensitivity-sort="defense">Defense <span class="sensitivity-sort-indicator" aria-hidden="true">↕</span></button></th>
+                        <th scope="col"><button class="sensitivity-sort-button" type="button" data-sensitivity-sort="config">Config <span class="sensitivity-sort-indicator" aria-hidden="true">↕</span></button></th>
+                        <th scope="col"><button class="sensitivity-sort-button" type="button" data-sensitivity-sort="precision">Precision <span class="sensitivity-sort-indicator" aria-hidden="true">↕</span></button></th>
+                        <th scope="col"><button class="sensitivity-sort-button" type="button" data-sensitivity-sort="f1">F1 <span class="sensitivity-sort-indicator" aria-hidden="true">↕</span></button></th>
+                        <th scope="col"><button class="sensitivity-sort-button" type="button" data-sensitivity-sort="recall">Recall <span class="sensitivity-sort-indicator" aria-hidden="true">↕</span></button></th>
+                      </tr>
+                    </thead>
+                    <tbody id="research-sensitivity-evidence-body">
+                      <tr><td colspan="5">Loading recorded sensitivity results...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <section class="appendix-batch-log" aria-labelledby="appendix-batch-log-title">
+                <div class="appendix-batch-log-heading">
+                  <div>
+                    <h3 id="appendix-batch-log-title">Batch-level run log</h3>
+                    <p id="appendix-batch-log-subtitle">Live benchmark data will appear here</p>
+                  </div>
+                  <span class="appendix-batch-log-tag" id="appendix-batch-log-tag">READY</span>
+                </div>
+                <p class="appendix-batch-log-note" id="appendix-batch-log-note">
+                  Click Compute Live Benchmark to populate this run log from the live stream.
+                </p>
+                <p class="appendix-batch-log-note" id="appendix-batch-config-note"></p>
+                <div class="appendix-batch-log-summary" aria-label="Live benchmark summary">
+                  <div><span>Scored flows</span><strong id="appendix-log-flow-count">—</strong></div>
+                  <div><span>Live precision</span><strong id="appendix-log-precision">—</strong></div>
+                  <div><span>Live recall</span><strong id="appendix-log-recall">—</strong></div>
+                  <div><span>Live F1</span><strong id="appendix-log-f1">—</strong></div>
+                </div>
+                <div class="appendix-batch-log-controls">
+                  <label for="appendix-batch-metric">Plot
+                    <select id="appendix-batch-metric">
+                      <option value="recall">Batch recall</option>
+                      <option value="precision">Batch precision</option>
+                      <option value="f1">Batch F1</option>
+                      <option value="intensity">Perturbation intensity</option>
+                    </select>
+                  </label>
+                  <span class="appendix-batch-log-hint">Updates from scored live flows; hover the plot to focus a batch.</span>
+                </div>
+                <div class="appendix-batch-chart-wrap">
+                  <canvas id="chart-appendix-batches" role="img" aria-label="Live benchmark metrics by batch, with controller intensity and state in tooltips"></canvas>
+                </div>
+                <div id="appendix-batch-log-error" class="appendix-batch-log-error" role="alert" hidden></div>
+                <div class="appendix-batch-log-controls">
+                  <label for="appendix-batch-search">Find batch
+                    <input id="appendix-batch-search" type="search" inputmode="numeric" placeholder="e.g. 144" autocomplete="off">
+                  </label>
+                  <span id="appendix-batch-row-count" class="appendix-batch-log-hint">Waiting for live data</span>
+                </div>
+                <div class="appendix-batch-table-wrap">
+                  <table class="data-table study-evidence-table appendix-batch-table">
+                    <thead>
+                      <tr>
+                        <th>Batch</th><th>Flows</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th>
+                        <th>Precision</th><th>Recall</th><th>F1</th><th>State</th><th>Mean intensity used</th>
+                      </tr>
+                    </thead>
+                    <tbody id="appendix-batch-log-body">
+                      <tr><td colspan="11">Start Compute Live Benchmark to populate live batch results.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+            </div>
+          </details>
         </div>
         
         <!-- Bottom Full Width Card: Key Takeaways -->
@@ -857,11 +1807,7 @@
           <div id="takeaways-box" style="display: flex; flex-direction: column; gap: 12px; padding: 4px 0;">
             <div class="takeaway-item">
               <span class="takeaway-bullet">&#9679;</span>
-              <div><strong>Top Protected Defense:</strong> Feature Squeezing (FS) achieved highest attack recall under Recall-Aware control.</div>
-            </div>
-            <div class="takeaway-item">
-              <span class="takeaway-bullet">&#9679;</span>
-              <div><strong>Total Evasions Prevented:</strong> Additional malicious flows intercepted across active defenses via dynamic feedback.</div>
+              <div>Start Compute Live Benchmark to populate findings from the current stream.</div>
             </div>
             
           </div>
@@ -871,7 +1817,7 @@
     </div>
   </div>
 
-  <script src="/static/results.js?v=4.0"></script>
+  <script src="/static/results.js?v=5.8"></script>
 </body>
 
 </html>

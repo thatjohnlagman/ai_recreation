@@ -20,11 +20,15 @@ import time
 import json
 import random
 import argparse
+import ipaddress
+import threading
 import urllib.request
 import urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from collections import deque
 from typing import Optional, Dict, Any, List
+from urllib.parse import urlparse
 
 import numpy as np
 import pandas as pd
@@ -70,6 +74,12 @@ DEFAULT_MODE_URL = "http://127.0.0.1:8000/api/dashboard/set-mode"
 DEFAULT_TOGGLE_URL = "http://127.0.0.1:8000/api/dashboard/toggle-afp"
 DEFAULT_SIM_START_URL = "http://127.0.0.1:8000/api/simulation/start"
 DEFAULT_SIM_STOP_URL = "http://127.0.0.1:8000/api/simulation/stop"
+DASHBOARD_CONTROL_HOST = "127.0.0.1"
+DASHBOARD_CONTROL_PORT = 8765
+
+_dashboard_stream_stop = threading.Event()
+_dashboard_stream_lock = threading.Lock()
+_dashboard_stream_thread = None
 
 def get_server_url() -> str:
     return DEFAULT_SERVER_URL
@@ -1038,7 +1048,11 @@ def run_decision_boundary_attack(max_queries: int = 50, steps: int = 10) -> bool
         stop_simulation_session()
 
 
-def run_continuous_stream(delay: float = 1.0, count: int = 0):
+def run_continuous_stream(
+    delay: float = 1.0,
+    count: int = 0,
+    stop_event: Optional[threading.Event] = None,
+):
     """
     ---------------------------------------------------------
     DEMONSTRATION TOOL: Continuous Traffic Stream
@@ -1058,7 +1072,7 @@ def run_continuous_stream(delay: float = 1.0, count: int = 0):
     flows_sent = 0
 
     try:
-        while count == 0 or flows_sent < count:
+        while (count == 0 or flows_sent < count) and not (stop_event and stop_event.is_set()):
             is_attack = (random.random() < 0.35)
             if is_attack:
                 a_type = random.choice(attack_types)
@@ -1068,12 +1082,116 @@ def run_continuous_stream(delay: float = 1.0, count: int = 0):
             
             flows_sent += 1
             if delay > 0:
-                time.sleep(delay)
+                if stop_event:
+                    stop_event.wait(delay)
+                else:
+                    time.sleep(delay)
                 
         if count > 0:
             print(f"\n{GREEN}[+] Completed sending {count} flows.{RESET}\n")
+        elif stop_event and stop_event.is_set():
+            print(f"\n{YELLOW}[!] Dashboard stopped the recorded-flow stream.{RESET}\n")
     except KeyboardInterrupt:
         print(f"\n{YELLOW}[!] Stream paused by user.{RESET}\n")
+
+
+def _dashboard_target_is_local() -> bool:
+    hostname = (urlparse(get_server_url()).hostname or "").lower()
+    if hostname == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        return False
+
+
+def _control_dashboard_stream(action: str) -> Dict[str, str]:
+    global _dashboard_stream_thread
+    if action not in ("start", "stop"):
+        return {"status": "error", "message": "Action must be 'start' or 'stop'."}
+
+    with _dashboard_stream_lock:
+        if action == "start":
+            if not _dashboard_target_is_local():
+                return {
+                    "status": "error",
+                    "message": "Dashboard stream control is restricted to a localhost IDS target.",
+                }
+            if _dashboard_stream_thread and _dashboard_stream_thread.is_alive():
+                return {"status": "running", "message": "The recorded-flow stream is already running."}
+
+            _dashboard_stream_stop.clear()
+            print(f"\n{CYAN}{BOLD}> 5  [requested from dashboard]{RESET}")
+            print(f"{CYAN}[Dashboard] Starting continuous recorded-flow stream in this terminal.{RESET}")
+            _dashboard_stream_thread = threading.Thread(
+                target=run_continuous_stream,
+                kwargs={"delay": 0.1, "stop_event": _dashboard_stream_stop},
+                name="dashboard-recorded-flow-stream",
+                daemon=True,
+            )
+            _dashboard_stream_thread.start()
+            return {"status": "running", "message": "Continuous recorded-flow stream started."}
+
+        if not _dashboard_stream_thread or not _dashboard_stream_thread.is_alive():
+            return {"status": "stopped", "message": "The recorded-flow stream is not running."}
+        print(f"\n{YELLOW}> stop  [requested from dashboard]{RESET}")
+        _dashboard_stream_stop.set()
+        return {"status": "stopping", "message": "Stopping the recorded-flow stream."}
+
+
+def start_dashboard_control_server() -> None:
+    class DashboardControlHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.path != "/stream":
+                self.send_error(404)
+                return
+            if self.headers.get("Origin"):
+                self.send_error(403)
+                return
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+                if content_length < 1 or content_length > 1024:
+                    raise ValueError("Invalid request size.")
+                payload = json.loads(self.rfile.read(content_length))
+                if not isinstance(payload, dict):
+                    raise ValueError("Expected a JSON object.")
+                result = _control_dashboard_stream(payload.get("action"))
+                status_code = 400 if result["status"] == "error" else 200
+            except (ValueError, json.JSONDecodeError) as error:
+                result = {"status": "error", "message": str(error)}
+                status_code = 400
+
+            body = json.dumps(result).encode("utf-8")
+            self.send_response(status_code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    try:
+        control_server = ThreadingHTTPServer(
+            (DASHBOARD_CONTROL_HOST, DASHBOARD_CONTROL_PORT),
+            DashboardControlHandler,
+        )
+    except OSError as error:
+        print(
+            f"{YELLOW}[!] Dashboard stream control unavailable "
+            f"({DASHBOARD_CONTROL_HOST}:{DASHBOARD_CONTROL_PORT}): {error}{RESET}"
+        )
+        return
+
+    threading.Thread(
+        target=control_server.serve_forever,
+        name="dashboard-stream-control",
+        daemon=True,
+    ).start()
+    print(
+        f"{GREEN}[+] Dashboard stream control listening on "
+        f"http://{DASHBOARD_CONTROL_HOST}:{DASHBOARD_CONTROL_PORT}{RESET}"
+    )
 
 
 def interactive_menu():
@@ -1151,6 +1269,8 @@ def main():
     if not check_backend_compatibility(require_profile=active_profile):
         print(f"{RED}[Fatal] Backend compatibility check failed. Halting.{RESET}")
         sys.exit(1)
+
+    start_dashboard_control_server()
 
     success = True
     if args.mode == "menu" and args.count != 5: # If count was explicitly passed but mode wasn't

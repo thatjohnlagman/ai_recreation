@@ -22,6 +22,9 @@ import secrets
 import webbrowser
 import warnings
 import uuid
+import ipaddress
+import urllib.error
+import urllib.request
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
@@ -58,6 +61,7 @@ from defenses.afp import AdaptiveFeaturePoisoning
 from defenses.randomized_smoothing import RandomizedSmoothing
 from defenses.feature_squeezing import FeatureSqueezing
 from runtime_package.data_loader import get_dataset, LoadedDataset
+from runtime_package.b2_experiment import get_b2_experiment_manager
 from runtime_package.geoip.resolver import resolve_ip_geo, DB_ATTRIBUTION_TEXT, DB_ATTRIBUTION_HTML
 
 
@@ -238,6 +242,7 @@ class SecurityEngine:
                         "tn": arm["tn"],
                         "evaluated_flows": arm.get("evaluated_flows", arm["tp"] + arm["fn"] + arm["fp"] + arm["tn"]),
                         "recall": arm["recall"],
+                        "rolling_recall": arm.get("rolling_recall"),
                         "recall_str": f"{arm['recall']:.2%}",
                         "precision": arm["precision"],
                         "precision_str": f"{arm['precision']:.2%}",
@@ -679,17 +684,23 @@ class SecurityEngine:
                 arm["intensity_formatted"] = self.format_defense_intensity(def_k, self.all_intensities[m])
                 arm["state"] = self.all_states[m]
 
-        # Update timeline history
+        # Update timeline history with the recall value shown by the live RA arm.
+        def_k = (self.active_defense_name or "none").lower()
+        ra_arm = self.evaluation_matrix.get((def_k, "recall-aware"), {})
+        chart_recall = ra_arm.get("rolling_recall")
+        if chart_recall is None:
+            chart_recall = self.recall
+        chart_recall = chart_recall if chart_recall is not None else 0.0
+
         now_str = datetime.now().strftime("%H:%M:%S")
         self.history_labels.append(now_str)
-        self.history_recall.append(self.recall if self.recall is not None else 0.0)
+        self.history_recall.append(chart_recall)
         self.history_intensity.append(used_intensity)
 
-        def_k = (self.active_defense_name or "none").lower()
         hist = self.defense_histories.get(def_k)
         if hist is not None:
             hist["labels"].append(now_str)
-            hist["recall"].append(self.recall if self.recall is not None else 0.0)
+            hist["recall"].append(chart_recall)
             hist["intensity"].append(used_intensity)
         
         new_state_dict = {
@@ -932,6 +943,7 @@ app = FastAPI(
     description="File-backed research demonstration runtime for Adaptive Feature Perturbation, Randomized Smoothing, Feature Squeezing, and Recall-Aware Feedback Control.",
     version="3.0.0"
 )
+b2_experiment_manager = get_b2_experiment_manager()
 
 app.add_middleware(RedactTicketASGIMiddleware)
 app.add_middleware(
@@ -998,6 +1010,9 @@ class SetDefenseModel(BaseModel):
 
 class SetModeModel(BaseModel):
     mode: str  # "recall-aware", "base"
+
+class AttackerStreamControlModel(BaseModel):
+    action: str  # "start", "stop"
 
 class ToggleAFPModel(BaseModel):
     enabled: bool
@@ -1643,6 +1658,99 @@ async def stop_simulation_session():
 # -----------------------------------------------------------------------------
 # Defense & Controller Management API Endpoints (Authorized Operators Only)
 # -----------------------------------------------------------------------------
+@app.post("/api/attacker/stream")
+async def control_attacker_stream(req: AttackerStreamControlModel, request: Request):
+    """Forward dashboard stream controls to the loopback attacker console."""
+    if req.action not in ("start", "stop"):
+        raise HTTPException(status_code=400, detail="Action must be 'start' or 'stop'.")
+    try:
+        if not request.client or not ipaddress.ip_address(request.client.host).is_loopback:
+            raise HTTPException(status_code=403, detail="Stream control is available only from localhost.")
+    except ValueError as error:
+        raise HTTPException(status_code=403, detail="Stream control is available only from localhost.") from error
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+        raise HTTPException(status_code=403, detail="Cross-origin stream control is not allowed.")
+
+    def forward_control():
+        payload = json.dumps({"action": req.action}).encode("utf-8")
+        request = urllib.request.Request(
+            "http://127.0.0.1:8765/stream",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=2) as response:
+                return response.status, json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            try:
+                details = json.loads(error.read().decode("utf-8"))
+                message = details.get("message", "Attacker console rejected the request.")
+            except (ValueError, AttributeError):
+                message = "Attacker console rejected the request."
+            return error.code, {"message": message}
+        except urllib.error.URLError as error:
+            raise HTTPException(
+                status_code=503,
+                detail="Attacker console control is unavailable. Start attacker_sim.py in its terminal first.",
+            ) from error
+
+    status_code, result = await asyncio.to_thread(forward_control)
+    if status_code != 200:
+        raise HTTPException(status_code=status_code, detail=result.get("message", "Stream control failed."))
+    return JSONResponse(content=result)
+
+
+def _require_local_same_origin(request: Request) -> None:
+    try:
+        if not request.client or not ipaddress.ip_address(request.client.host).is_loopback:
+            raise HTTPException(status_code=403, detail="Research experiment controls are available only from localhost.")
+    except ValueError as error:
+        raise HTTPException(status_code=403, detail="Research experiment controls are available only from localhost.") from error
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+        raise HTTPException(status_code=403, detail="Cross-origin research experiment controls are not allowed.")
+
+
+@app.get("/api/research/b2/status")
+async def get_b2_experiment_status(request: Request):
+    _require_local_same_origin(request)
+    return JSONResponse(content=b2_experiment_manager.status())
+
+
+@app.post("/api/research/b2/start")
+async def start_b2_experiment(request: Request):
+    _require_local_same_origin(request)
+    try:
+        status = b2_experiment_manager.start()
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return JSONResponse(status_code=202, content=status)
+
+
+@app.post("/api/research/b2/cancel")
+async def cancel_b2_experiment(request: Request):
+    _require_local_same_origin(request)
+    try:
+        status = b2_experiment_manager.cancel()
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return JSONResponse(content=status)
+
+
+@app.get("/api/research/b2/download")
+async def download_b2_experiment(request: Request):
+    _require_local_same_origin(request)
+    output_path = b2_experiment_manager.download_path()
+    if output_path is None:
+        raise HTTPException(status_code=409, detail="The B2 experiment has not completed.")
+    return FileResponse(
+        str(output_path),
+        media_type="text/csv",
+        filename="B2_Complete_All_Runs.csv",
+    )
+
 @app.post("/api/dashboard/set-defense")
 async def api_set_defense(req: SetDefenseModel):
     """Switches active defense (afp, rs, fs, none)."""
